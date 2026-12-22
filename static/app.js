@@ -272,7 +272,7 @@ async function speakText(rawText, btn) {
 
   state.activeSpeakBtn = btn;
   const voiceEl = document.getElementById("voice-select");
-  const selectedVoice = voiceEl ? voiceEl.value : "Aoede";
+  const selectedVoice = voiceEl ? voiceEl.value : "Sulafat";
   const cacheKey = `${state.language}:${selectedVoice}:${plain.slice(0, 200)}:${plain.length}`;
 
   try {

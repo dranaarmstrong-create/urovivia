@@ -320,7 +320,7 @@ class GeminiService:
         if self._beta_client is None:
             return None
 
-        allowed_voices = {"Kore", "Aoede", "Charon", "Leda", "Puck", "Fenrir"}
+        allowed_voices = {"Sulafat", "Vindemiatrix", "Achernar", "Gacrux", "Despina", "Aoede", "Kore", "Charon", "Puck"}
         chosen_voice = voice if voice in allowed_voices else self.settings.gemini_tts_voice
         clean_text = text.strip()[:2200]
         if not clean_text:
@@ -339,7 +339,7 @@ class GeminiService:
                                 "annotations": [
                                     {
                                         "type": "speech_metadata",
-                                        "style": "warm, calm, empathetic, and clear conversational tone",
+                                        "style": "warm, gentle, unhurried, and reassuring bedside manner",
                                     }
                                 ],
                             }
