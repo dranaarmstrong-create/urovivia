@@ -271,7 +271,9 @@ async function speakText(rawText, btn) {
   if (!plain) return;
 
   state.activeSpeakBtn = btn;
-  const cacheKey = `${state.language}:${plain.slice(0, 200)}:${plain.length}`;
+  const voiceEl = document.getElementById("voice-select");
+  const selectedVoice = voiceEl ? voiceEl.value : "Aoede";
+  const cacheKey = `${state.language}:${selectedVoice}:${plain.slice(0, 200)}:${plain.length}`;
 
   try {
     let audioUrl = ttsAudioCache.get(cacheKey);
@@ -281,7 +283,7 @@ async function speakText(rawText, btn) {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: plain, language: state.language }),
+        body: JSON.stringify({ text: plain, language: state.language, voice: selectedVoice }),
       });
       if (!res.ok) throw new Error("TTS fallback");
       const blob = await res.blob();

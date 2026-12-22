@@ -8,8 +8,8 @@ class Settings(BaseSettings):
     app_name: str = "UroVivia — Prostate & Urinary Health Support & Awareness"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-4-hydrogen"
-    gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
-    gemini_tts_voice: str = "Kore"
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    gemini_tts_voice: str = "Aoede"
     enable_google_search: bool = False
     session_ttl_minutes: int = 45
     database_url: str = ""
