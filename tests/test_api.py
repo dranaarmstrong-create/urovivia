@@ -205,3 +205,18 @@ def test_ipss_calculator_script_served():
     res = client.get("/static/ipss.js")
     assert res.status_code == 200
     assert "UroViviaIPSS" in res.text
+
+
+def test_hospital_directory_endpoint():
+    client = TestClient(create_app())
+
+    all_res = client.get("/api/hospitals/directory")
+    assert all_res.status_code == 200
+    all_items = all_res.json()
+    assert len(all_items) >= 5
+
+    uk_res = client.get("/api/hospitals/directory", params={"region": "uk"})
+    assert uk_res.status_code == 200
+    uk_items = uk_res.json()
+    assert any("nhs" in item["organization"].lower() for item in uk_items)
+    assert all(item["region"] in ("uk", "global") for item in uk_items)

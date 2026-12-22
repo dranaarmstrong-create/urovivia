@@ -54,6 +54,16 @@ class AwarenessArticle(BaseModel):
     summary: str
 
 
+class HospitalDirectoryEntry(BaseModel):
+    id: str
+    name: str
+    region: str  # "uk" | "us" | "eu" | "global"
+    region_label: str
+    organization: str
+    url: str
+    description: str
+
+
 class RiskAssessment(BaseModel):
     tier: RiskTier
     headline: str

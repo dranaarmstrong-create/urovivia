@@ -76,6 +76,8 @@ const els = {
   guidesTitle: document.getElementById("guides-title"),
   guidesCaption: document.getElementById("guides-caption"),
   articlesList: document.getElementById("articles-list"),
+  hospitalRegionSelect: document.getElementById("hospital-region-select"),
+  hospitalsList: document.getElementById("hospitals-list"),
   // Clinic White-Label Modal
   clinicModal: document.getElementById("clinic-modal"),
   clinicModalClose: document.getElementById("clinic-modal-close"),
@@ -757,6 +759,42 @@ els.reportForm.addEventListener("submit", async (e) => {
   if (window.UroViviaIPSS) {
     window.UroViviaIPSS.init((promptText) => sendMessage(promptText));
   }
+  initHospitalDirectory();
   await loadLanguages();
   await startSession(true);
 })();
+
+async function loadHospitalDirectory(region = "all") {
+  if (!els.hospitalsList) return;
+  try {
+    const res = await fetch(`/api/hospitals/directory?region=${encodeURIComponent(region)}`);
+    if (!res.ok) return;
+    const entries = await res.json();
+    els.hospitalsList.innerHTML = "";
+    entries.forEach((item) => {
+      const a = document.createElement("a");
+      a.className = "article-item";
+      a.href = item.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.innerHTML = `
+        <div class="article-source">${escapeHtml(item.organization)} · ${escapeHtml(item.region_label)}</div>
+        <div class="article-title">${escapeHtml(item.name)} ↗</div>
+        <div class="article-summary">${escapeHtml(item.description)}</div>
+      `;
+      els.hospitalsList.appendChild(a);
+    });
+  } catch (err) {
+    console.warn("Could not load hospital directory:", err);
+  }
+}
+
+function initHospitalDirectory() {
+  if (!els.hospitalsList) return;
+  loadHospitalDirectory(els.hospitalRegionSelect ? els.hospitalRegionSelect.value : "all");
+  if (els.hospitalRegionSelect) {
+    els.hospitalRegionSelect.addEventListener("change", () => {
+      loadHospitalDirectory(els.hospitalRegionSelect.value);
+    });
+  }
+}

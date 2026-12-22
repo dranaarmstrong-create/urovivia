@@ -7,7 +7,7 @@ Prostate Cancer UK, and NIDDK). Educational awareness only — never diagnostic.
 from dataclasses import dataclass
 from typing import List, Set
 
-from app.models import AwarenessArticle, UrologyTopic
+from app.models import AwarenessArticle, HospitalDirectoryEntry, UrologyTopic
 
 
 @dataclass(frozen=True)
@@ -226,6 +226,72 @@ TRUSTED_ARTICLES: List[AwarenessArticle] = [
         summary="Recognizing UTI symptoms, prevention tips, and when to seek prompt medical care.",
     ),
 ]
+
+
+HOSPITAL_DIRECTORY: List[HospitalDirectoryEntry] = [
+    HospitalDirectoryEntry(
+        id="dir-nhs-urology",
+        name="NHS Find Urology Services & Hospitals",
+        region="uk",
+        region_label="United Kingdom",
+        organization="NHS",
+        url="https://www.nhs.uk/service-search/other-health-services/urology",
+        description="Search NHS hospitals and urology clinics near your UK postcode.",
+    ),
+    HospitalDirectoryEntry(
+        id="dir-pcuk-nurses",
+        name="Prostate Cancer UK — Specialist Nurses",
+        region="uk",
+        region_label="United Kingdom",
+        organization="Prostate Cancer UK",
+        url="https://prostatecanceruk.org/get-support/our-specialist-nurses",
+        description="Free confidential support from specialist prostate nurses (UK).",
+    ),
+    HospitalDirectoryEntry(
+        id="dir-aua-urologist",
+        name="Find a Urologist (AUA Directory)",
+        region="us",
+        region_label="United States",
+        organization="Urology Care Foundation / AUA",
+        url="https://www.urologyhealth.org/find-a-urologist",
+        description="Locate board-certified urologists by ZIP code, city, or specialty.",
+    ),
+    HospitalDirectoryEntry(
+        id="dir-nci-centers",
+        name="NCI-Designated Cancer Centers",
+        region="us",
+        region_label="United States",
+        organization="National Cancer Institute (NIH)",
+        url="https://www.cancer.gov/research/infrastructure/cancer-centers/find",
+        description="Find major accredited academic hospitals and cancer centers across the US.",
+    ),
+    HospitalDirectoryEntry(
+        id="dir-eau-patients",
+        name="European Association of Urology Patient Hub",
+        region="eu",
+        region_label="Europe",
+        organization="EAU",
+        url="https://patients.uroweb.org/",
+        description="Multilingual European urology guidance and specialist care pathways.",
+    ),
+    HospitalDirectoryEntry(
+        id="dir-who-cancer",
+        name="WHO Global Cancer & Health Resources",
+        region="global",
+        region_label="International",
+        organization="World Health Organization (WHO)",
+        url="https://www.who.int/health-topics/cancer",
+        description="Global public-health screening and care guidance across regions.",
+    ),
+]
+
+
+def list_hospital_directory(region: str = "all") -> List[HospitalDirectoryEntry]:
+    """Return curated hospital & urologist finder links, optionally filtered by region."""
+    norm = (region or "all").strip().lower()
+    if norm in ("", "all"):
+        return HOSPITAL_DIRECTORY
+    return [entry for entry in HOSPITAL_DIRECTORY if entry.region == norm or entry.region == "global"]
 
 
 def retrieve_knowledge(query: str, topics: List[UrologyTopic] | None = None, limit: int = 2) -> List[KnowledgeEntry]:

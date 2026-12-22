@@ -13,12 +13,13 @@ from app.config import get_settings
 from app.conversation import ConversationManager
 from app.gemini_service import GeminiService
 from app.i18n import SUPPORTED_LANGUAGES, TRANSLATIONS, get_language_meta, get_translation, normalize_language
-from app.knowledge_base import recommend_articles
+from app.knowledge_base import list_hospital_directory, recommend_articles
 from app.models import (
     AwarenessArticle,
     ChatMessage,
     ChatRequest,
     ChatResponse,
+    HospitalDirectoryEntry,
     ReportAnalysisResponse,
     StartSessionRequest,
     UrologyTopic,
@@ -189,6 +190,10 @@ def create_app() -> FastAPI:
     ):
         topics = [topic] if topic else None
         return recommend_articles(query=q, topics=topics, limit=limit)
+
+    @app.get("/api/hospitals/directory", response_model=List[HospitalDirectoryEntry])
+    def get_hospital_directory(region: str = Query(default="all")):
+        return list_hospital_directory(region=region)
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
