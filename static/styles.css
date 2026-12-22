@@ -1071,3 +1071,9 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+
+.hospitals-card .articles-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
