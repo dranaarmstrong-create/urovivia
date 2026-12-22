@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UroVivia — Prostate &amp; Urinary Health Support &amp; Awareness</title>
+  <meta name="description" content="UroVivia is a private, empathetic AI awareness assistant for prostate cancer, enlarged prostate (BPH), bladder, and urinary tract health education and early symptom guidance." />
+  <meta property="og:title" content="UroVivia — Prostate &amp; Urinary Health Support &amp; Awareness" />
+  <meta property="og:description" content="Private, non-diagnostic early awareness, symptom guidance, and PSA/urinary screening education." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231e4d6b'/><text x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-size='52' fill='white'>🛡</text></svg>" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✦</div>
+        <div>
+          <h1 id="brand-title">UroVivia</h1>
+          <p id="brand-subtitle" class="subtitle">Prostate &amp; Urinary Health Early Awareness, Symptom Guidance &amp; Preventive Education</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="lang-picker" aria-label="Language">
+          <span aria-hidden="true">🌐</span>
+          <select id="language-select" aria-label="Select language">
+            <option value="en">English</option>
+          </select>
+        </label>
+        <button id="ipss-modal-btn" class="btn btn-ghost" type="button" title="Calculate your International Prostate Symptom Score (0–35)">
+          📊 IPSS Score
+        </button>
+        <button id="journal-modal-btn" class="btn btn-ghost" type="button" title="PIN-encrypted health journal stored only on your device">
+          🔐 My Journal
+        </button>
+        <button id="clinic-modal-btn" class="btn btn-ghost" type="button" title="Preview white-label branding & embed for urology clinics">
+          🏥 For Clinics
+        </button>
+        <span id="privacy-pill" class="pill pill-privacy" title="Sessions are stored only in RAM and never written to disk">
+          🔒 Private · Not Saved
+        </span>
+        <button id="clear-btn" class="btn btn-ghost" type="button" title="Immediately delete session from memory">
+          Erase &amp; Restart
+        </button>
+      </div>
+    </header>
+
+    <!-- Persistent Non-Diagnostic Disclaimer -->
+    <div class="disclaimer-bar" role="note">
+      <strong id="disclaimer-prefix">Educational awareness only:</strong>
+      <span id="disclaimer-body">UroVivia does not diagnose diseases or replace a doctor. If you cannot urinate or have severe/urgent symptoms, please seek immediate medical care.</span>
+    </div>
+
+    <!-- Main Two-Column Layout -->
+    <main class="workspace">
+      <!-- Chat Column -->
+      <section class="chat-panel" aria-label="Conversation">
+        <!-- Guided Check Progress Bar -->
+        <div id="progress-strip" class="progress-strip hidden">
+          <div class="progress-header">
+            <span id="progress-label">Awareness Check · Step 1 of 5</span>
+            <button id="switch-free-btn" class="link-btn" type="button">Skip to free Q&amp;A</button>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill" style="width: 20%;"></div>
+          </div>
+        </div>
+
+        <!-- Messages -->
+        <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+
+        <!-- Quick Replies -->
+        <div id="quick-replies" class="quick-replies" aria-label="Suggested replies"></div>
+
+        <!-- Composer -->
+        <form id="chat-form" class="composer">
+          <button id="upload-report-btn" class="btn btn-icon" type="button" title="Upload PSA lab, urinalysis, prostate MRI, or clinic letter (PDF/photo)" aria-label="Upload medical report">
+            📎
+          </button>
+          <button id="mic-btn" class="btn btn-icon" type="button" title="Speak your message" aria-label="Voice input">
+            🎙️
+          </button>
+          <input
+            id="chat-input"
+            type="text"
+            placeholder="Share an answer or ask a question about prostate, PSA, BPH, or urinary health…"
+            autocomplete="off"
+            required
+          />
+          <button id="send-btn" class="btn btn-primary" type="submit">Send</button>
+        </form>
+      </section>
+
+      <!-- Side Awareness & Resources Column -->
+      <aside class="sidebar" aria-label="Awareness summary and trusted resources">
+        <!-- Mode Switcher -->
+        <div class="card mode-card">
+          <h2 id="start-session-title">Start a Session</h2>
+          <div class="mode-buttons">
+            <button id="start-guided-btn" class="btn btn-secondary active" type="button">
+              5-Step Awareness Check
+            </button>
+            <button id="start-free-btn" class="btn btn-secondary" type="button">
+              Ask Freely
+            </button>
+          </div>
+        </div>
+
+        <!-- Awareness Signal Card -->
+        <div id="risk-card" class="card risk-card">
+          <div class="card-header-row">
+            <h2 id="signal-title">Awareness Signal</h2>
+            <span id="risk-badge" class="risk-badge risk-pending">Pending</span>
+          </div>
+          <p id="risk-headline" class="risk-headline">Complete the check or share symptoms</p>
+          <p id="risk-summary" class="risk-summary">
+            As you share age, history, or urinary symptoms, personalized non-diagnostic awareness signals and screening
+            reminders will appear here.
+          </p>
+          <div id="risk-indicators-wrap" class="risk-subblock hidden">
+            <h3 id="noted-factors-title">Noted Factors</h3>
+            <ul id="risk-indicators"></ul>
+          </div>
+          <div id="risk-screening-wrap" class="risk-subblock hidden">
+            <h3 id="screening-notes-title">Preventive Screening Notes</h3>
+            <ul id="risk-screening"></ul>
+          </div>
+          <div class="card-actions">
+            <button id="ipss-card-btn" class="btn btn-secondary btn-full" type="button">
+              📊 IPSS Symptom Score Calculator (0–35)
+            </button>
+            <button id="upload-report-card-btn" class="btn btn-secondary btn-full" type="button">
+              🧪 Explain PSA / Urinalysis / Scan (PDF or Photo)
+            </button>
+            <button id="visit-prep-btn" class="btn btn-primary btn-full" type="button">
+              📄 Doctor / Urology Visit Prep (PDF)
+            </button>
+            <button id="calendar-export-btn" class="btn btn-secondary btn-full" type="button">
+              📅 Add Screening Reminder (.ics)
+            </button>
+            <a id="clinic-book-cta" class="btn btn-accent btn-full hidden" href="#" target="_blank" rel="noopener noreferrer">
+              Book a Urology / PSA Consult ↗
+            </a>
+          </div>
+        </div>
+
+        <!-- Trusted Public-Health Articles -->
+        <div class="card articles-card">
+          <h2 id="guides-title">Trusted Public-Health Guides</h2>
+          <p id="guides-caption" class="card-caption">Curated from NHS, CDC, NIDDK, and American Cancer Society</p>
+          <div id="articles-list" class="articles-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Clinic White-Label Demo & Embed Modal -->
+  <div id="clinic-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="clinic-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="clinic-modal-title">🏥 UroVivia for Clinics &amp; Urology Practices</h2>
+          <p class="modal-subtitle">White-label 16-language prostate &amp; urinary health awareness for your website — zero patient data stored.</p>
+        </div>
+        <button id="clinic-modal-close" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <form id="clinic-form" class="modal-form">
+        <label>
+          <span>Clinic / Hospital Name</span>
+          <input id="clinic-name-input" type="text" placeholder="e.g., Harbor Urology &amp; Men's Health Clinic" />
+        </label>
+        <div class="form-row">
+          <label>
+            <span>Brand Accent Color</span>
+            <input id="clinic-color-input" type="color" value="#1e4d6b" />
+          </label>
+          <label class="flex-1">
+            <span>Booking Button Label</span>
+            <input id="clinic-cta-input" type="text" value="Book a Urology / PSA Consult" />
+          </label>
+        </div>
+        <label>
+          <span>Booking / Appointment URL</span>
+          <input id="clinic-book-input" type="url" placeholder="https://yourclinic.com/book-urology" />
+        </label>
+
+        <div class="modal-actions">
+          <button class="btn btn-primary" type="submit">Apply Live Preview</button>
+          <button id="clinic-reset-btn" class="btn btn-ghost" type="button">Reset to UroVivia</button>
+        </div>
+      </form>
+
+      <div class="embed-box">
+        <div class="embed-header">
+          <strong>💬 Option 1 (Recommended): 1-Line Floating Chat Bubble</strong>
+          <button id="copy-widget-btn" class="link-btn" type="button">Copy 1-Line Script</button>
+        </div>
+        <textarea id="clinic-widget-code" rows="2" readonly></textarea>
+      </div>
+
+      <div class="embed-box">
+        <div class="embed-header">
+          <strong>📄 Option 2: Full-Page Website Embed (&lt;iframe&gt;)</strong>
+          <button id="copy-embed-btn" class="link-btn" type="button">Copy Embed Code</button>
+        </div>
+        <textarea id="clinic-embed-code" rows="3" readonly></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Doctor Visit Prep (PDF) Modal -->
+  <div id="visit-prep-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="visit-prep-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header no-print">
+        <div>
+          <h2 id="visit-prep-title">📄 Doctor / Urology Visit Preparation Sheet</h2>
+          <p class="modal-subtitle">Bring this 1-page summary to your GP or urologist — or translate it into your doctor's language.</p>
+        </div>
+        <button id="visit-prep-close" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="prep-toolbar no-print">
+        <label class="prep-lang-label">
+          <span>Doctor's Language:</span>
+          <select id="prep-language-select"></select>
+        </label>
+        <div class="prep-toolbar-actions">
+          <button id="prep-refresh-btn" class="btn btn-ghost" type="button">Translate Sheet</button>
+          <button id="prep-print-btn" class="btn btn-primary" type="button">🖨️ Print / Save as PDF</button>
+        </div>
+      </div>
+
+      <div id="printable-prep-sheet" class="prep-sheet">
+        <div class="prep-sheet-header">
+          <div>
+            <h3 id="prep-brand-name">UroVivia — Patient Visit Preparation Summary</h3>
+            <p id="prep-meta" class="prep-meta">Loading summary…</p>
+          </div>
+          <span id="prep-tier-badge" class="risk-badge risk-pending">—</span>
+        </div>
+
+        <div class="prep-section">
+          <h4>Awareness Profile</h4>
+          <ul id="prep-profile-list"></ul>
+        </div>
+
+        <div class="prep-section">
+          <h4>Awareness Signal &amp; Screening Notes</h4>
+          <p id="prep-risk-headline" class="prep-strong"></p>
+          <p id="prep-risk-summary"></p>
+          <ul id="prep-screening-list"></ul>
+        </div>
+
+        <div class="prep-section">
+          <h4>Suggested Questions for Your Doctor</h4>
+          <ol id="prep-questions-list"></ol>
+        </div>
+
+        <p id="prep-disclaimer" class="prep-disclaimer"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload PSA / Urinalysis / Scan Report Modal -->
+  <div id="report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="report-modal-title">🧪 Explain a PSA Lab, Urinalysis, Scan, or Urology Letter</h2>
+          <p class="modal-subtitle">Plain-language educational breakdown in your chosen language — never a diagnosis.</p>
+        </div>
+        <button id="report-modal-close" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <form id="report-form" class="modal-form">
+        <label>
+          <span>Report Type</span>
+          <select id="report-type-select" class="modal-select">
+            <option value="psa_labs">PSA Blood Test / Urinalysis / Kidney Labs</option>
+            <option value="scan_report">Imaging / Scan Report (Prostate mpMRI, Ultrasound, CT, Uroflowmetry)</option>
+            <option value="pathology_diagnosis">Biopsy / Pathology Report (Gleason / Grade Group) or Urology Letter</option>
+            <option value="other">Other Medical Document</option>
+          </select>
+        </label>
+        <label>
+          <span>Upload PDF or Photo (max 10 MB)</span>
+          <input id="report-file-input" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required />
+        </label>
+        <label>
+          <span>Optional Question (e.g., "What does Free/Total PSA or PI-RADS 3 mean?")</span>
+          <input id="report-notes-input" type="text" placeholder="Ask anything specific about this report…" />
+        </label>
+        <p class="privacy-note-inline">
+          🔒 <strong>Zero server storage:</strong> Your file is analyzed in temporary memory and immediately discarded.
+        </p>
+        <p id="report-error" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button id="report-submit-btn" class="btn btn-primary" type="submit">Explain in Plain Language</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PIN-Encrypted On-Device Health Journal Modal -->
+  <div id="journal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="journal-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="journal-modal-title">🔐 My Private Prostate &amp; Urinary Health Journal</h2>
+          <p class="modal-subtitle">Encrypted with AES-256 strictly on this device — zero health data is stored on UroVivia's servers.</p>
+        </div>
+        <button id="journal-modal-close" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Locked / Setup View -->
+      <div id="journal-lock-view" class="journal-lock-box">
+        <h3 id="journal-lock-heading">Create a Private On-Device Journal</h3>
+        <p id="journal-lock-hint" class="modal-subtitle"></p>
+        <form id="journal-pin-form" class="modal-form">
+          <label>
+            <span>PIN or Passphrase (4+ characters)</span>
+            <input id="journal-pin-input" type="password" autocomplete="off" minlength="4" required />
+          </label>
+          <p id="journal-pin-error" class="form-error hidden"></p>
+          <div class="modal-actions">
+            <button id="journal-pin-submit" class="btn btn-primary" type="submit">🔐 Unlock</button>
+            <button id="journal-wipe-locked-btn" class="btn btn-ghost hidden" type="button">Forgot PIN? Wipe Journal</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Unlocked View -->
+      <div id="journal-unlocked-view" class="hidden">
+        <form id="journal-entry-form" class="modal-form journal-add-form">
+          <div class="form-row">
+            <label class="flex-1">
+              <span>Record Type</span>
+              <select id="journal-entry-type" class="modal-select">
+                <option value="psa_labs">PSA / Urinalysis Labs</option>
+                <option value="scan_report">Prostate MRI / Ultrasound</option>
+                <option value="pathology_diagnosis">Urology Note / Biopsy</option>
+                <option value="symptom_log">Urinary / IPSS Symptom Log</option>
+              </select>
+            </label>
+            <label>
+              <span>Date</span>
+              <input id="journal-entry-date" type="date" />
+            </label>
+          </div>
+          <label>
+            <span>Title (e.g., "Annual PSA 1.8 ng/mL" or "Nighttime Urination Diary")</span>
+            <input id="journal-entry-title" type="text" required />
+          </label>
+          <label>
+            <span>Results, Impressions, or Notes</span>
+            <textarea id="journal-entry-notes" rows="3" placeholder="Paste key PSA numbers, PI-RADS impression, or urinary symptoms…" required></textarea>
+          </label>
+          <div class="modal-actions">
+            <button class="btn btn-primary" type="submit">+ Save Encrypted Record</button>
+            <button id="journal-lock-now-btn" class="btn btn-ghost" type="button">🔒 Lock</button>
+            <button id="journal-wipe-btn" class="btn btn-ghost" type="button">🗑️ Wipe All</button>
+          </div>
+        </form>
+
+        <div id="journal-entries-list" class="journal-entries-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IPSS Quick-Calculator Modal -->
+  <div id="ipss-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ipss-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="ipss-modal-title">📊 IPSS Symptom Score Calculator (0–35)</h2>
+          <p class="modal-subtitle">Standard 7-question International Prostate Symptom Score + Quality of Life — educational awareness only.</p>
+        </div>
+        <button id="ipss-modal-close" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="ipss-summary-banner">
+        <div>
+          <span class="ipss-score-label">Total IPSS Score</span>
+          <div id="ipss-score-value" class="ipss-score-value">0 / 35</div>
+        </div>
+        <span id="ipss-severity-badge" class="risk-badge risk-low">Mild · QoL 0/6</span>
+      </div>
+      <p id="ipss-interpretation" class="ipss-interpretation"></p>
+
+      <form id="ipss-form" class="modal-form">
+        <div id="ipss-questions-wrap" class="ipss-questions-wrap"></div>
+
+        <div class="ipss-q-item ipss-qol-item">
+          <div class="ipss-q-text">
+            <strong>Quality of Life (QoL)</strong>
+            <span>If you were to spend the rest of your life with your urinary condition just the way it is now, how would you feel about that?</span>
+          </div>
+          <select id="ipss-qol-select" class="modal-select" aria-label="Quality of life"></select>
+        </div>
+
+        <div class="modal-actions">
+          <button id="ipss-discuss-btn" class="btn btn-primary" type="button">💬 Discuss Score with UroVivia →</button>
+          <button id="ipss-save-journal-btn" class="btn btn-secondary" type="button">🔐 Save to Encrypted Journal</button>
+          <button id="ipss-reset-btn" class="btn btn-ghost" type="button">Reset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/journal.js"></script>
+  <script src="/static/ipss.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

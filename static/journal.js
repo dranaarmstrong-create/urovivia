@@ -1,0 +1,311 @@
+/**
+ * UroVivia Private On-Device Health Journal
+ * Encrypts all health records locally in the browser using Web Crypto API
+ * (PBKDF2-SHA256 key derivation + AES-GCM-256). Zero bytes are ever sent to any server.
+ */
+
+const JOURNAL_STORAGE_KEY = "urovivia_encrypted_journal_v1";
+const PBKDF2_ITERATIONS = 120000;
+
+const journalState = {
+  unlocked: false,
+  pin: null,
+  entries: [],
+  pendingSave: null, // Optional { type, title, notes } queued from a report explanation
+};
+
+function toBase64(bytes) {
+  let binary = "";
+  bytes.forEach((b) => (binary += String.fromCharCode(b)));
+  return btoa(binary);
+}
+
+function fromBase64(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function deriveAesKey(pin, saltBytes) {
+  const enc = new TextEncoder();
+  const baseKey = await window.crypto.subtle.importKey(
+    "raw",
+    enc.encode(pin),
+    { name: "PBKDF2" },
+    false,
+    ["deriveKey"]
+  );
+  return window.crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt: saltBytes,
+      iterations: PBKDF2_ITERATIONS,
+      hash: "SHA-256",
+    },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptJournalEntries(pin, entries) {
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveAesKey(pin, salt);
+  const plaintext = new TextEncoder().encode(JSON.stringify(entries));
+  const ciphertext = new Uint8Array(
+    await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext)
+  );
+  return JSON.stringify({
+    v: 1,
+    salt: toBase64(salt),
+    iv: toBase64(iv),
+    data: toBase64(ciphertext),
+  });
+}
+
+async function decryptJournalEntries(pin, storedJson) {
+  const payload = JSON.parse(storedJson);
+  const salt = fromBase64(payload.salt);
+  const iv = fromBase64(payload.iv);
+  const ciphertext = fromBase64(payload.data);
+  const key = await deriveAesKey(pin, salt);
+  const decrypted = await window.crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    ciphertext
+  );
+  return JSON.parse(new TextDecoder().decode(decrypted));
+}
+
+function hasExistingJournal() {
+  return Boolean(localStorage.getItem(JOURNAL_STORAGE_KEY));
+}
+
+async function saveJournalToLocal() {
+  if (!journalState.unlocked || !journalState.pin) return;
+  const encrypted = await encryptJournalEntries(journalState.pin, journalState.entries);
+  localStorage.setItem(JOURNAL_STORAGE_KEY, encrypted);
+}
+
+window.UroViviaJournal = {
+  init(onAskAboutEntry) {
+    const modal = document.getElementById("journal-modal");
+    const openBtn = document.getElementById("journal-modal-btn");
+    const closeBtn = document.getElementById("journal-modal-close");
+    const lockView = document.getElementById("journal-lock-view");
+    const unlockedView = document.getElementById("journal-unlocked-view");
+    const lockHeading = document.getElementById("journal-lock-heading");
+    const lockHint = document.getElementById("journal-lock-hint");
+    const pinForm = document.getElementById("journal-pin-form");
+    const pinInput = document.getElementById("journal-pin-input");
+    const pinSubmitBtn = document.getElementById("journal-pin-submit");
+    const pinError = document.getElementById("journal-pin-error");
+    const entryForm = document.getElementById("journal-entry-form");
+    const entryType = document.getElementById("journal-entry-type");
+    const entryDate = document.getElementById("journal-entry-date");
+    const entryTitle = document.getElementById("journal-entry-title");
+    const entryNotes = document.getElementById("journal-entry-notes");
+    const entriesList = document.getElementById("journal-entries-list");
+    const lockNowBtn = document.getElementById("journal-lock-now-btn");
+    const wipeBtn = document.getElementById("journal-wipe-btn");
+    const wipeLockedBtn = document.getElementById("journal-wipe-locked-btn");
+
+    const TYPE_LABELS = {
+      psa_labs: "🧪 PSA / Urinalysis Labs",
+      scan_report: "🩻 Scan / Imaging",
+      pathology_diagnosis: "📋 Diagnosis / Clinic Note",
+      symptom_log: "📝 Symptom Note",
+    };
+
+    function escapeText(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function refreshLockScreen() {
+      pinError.classList.add("hidden");
+      pinInput.value = "";
+      if (journalState.unlocked) {
+        lockView.classList.add("hidden");
+        unlockedView.classList.remove("hidden");
+        renderEntries();
+      } else {
+        unlockedView.classList.add("hidden");
+        lockView.classList.remove("hidden");
+        if (hasExistingJournal()) {
+          lockHeading.textContent = "Unlock Your Private Health Journal";
+          lockHint.textContent =
+            "Enter your PIN or passphrase to decrypt your records stored on this device.";
+          pinSubmitBtn.textContent = "🔓 Unlock Journal";
+          wipeLockedBtn.classList.remove("hidden");
+        } else {
+          lockHeading.textContent = "Create a Private On-Device Journal";
+          lockHint.textContent =
+            "Choose a PIN or passphrase (4+ characters). Your blood tests, scans, and notes are encrypted with AES-256 and stay ONLY on this device — never sent to a server.";
+          pinSubmitBtn.textContent = "🔐 Create Encrypted Journal";
+          wipeLockedBtn.classList.add("hidden");
+        }
+      }
+    }
+
+    function renderEntries() {
+      entriesList.innerHTML = "";
+      if (!journalState.entries.length) {
+        entriesList.innerHTML =
+          '<p class="journal-empty">No saved records yet. Add a blood test, scan, diagnosis note, or save an explanation from chat.</p>';
+        return;
+      }
+      journalState.entries.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "journal-entry-card";
+        card.innerHTML = `
+          <div class="journal-entry-top">
+            <span class="journal-tag">${escapeText(TYPE_LABELS[item.type] || item.type)}</span>
+            <span class="journal-date">${escapeText(item.date)}</span>
+          </div>
+          <div class="journal-entry-title">${escapeText(item.title)}</div>
+          <div class="journal-entry-notes">${escapeText(item.notes)}</div>
+          <div class="journal-entry-actions">
+            <button type="button" class="link-btn ask-btn">Ask UroVivia about this →</button>
+            <button type="button" class="link-btn danger-link del-btn">Delete</button>
+          </div>
+        `;
+        card.querySelector(".ask-btn").addEventListener("click", () => {
+          modal.classList.add("hidden");
+          onAskAboutEntry(
+            `Please help me understand my saved ${item.type.replace("_", " ")} (${item.title}, ${item.date}): ${item.notes}`
+          );
+        });
+        card.querySelector(".del-btn").addEventListener("click", async () => {
+          journalState.entries = journalState.entries.filter((e) => e.id !== item.id);
+          await saveJournalToLocal();
+          renderEntries();
+        });
+        entriesList.appendChild(card);
+      });
+    }
+
+    async function flushPendingSave() {
+      if (!journalState.pendingSave || !journalState.unlocked) return;
+      const item = journalState.pendingSave;
+      journalState.pendingSave = null;
+      journalState.entries.unshift({
+        id: String(Date.now()),
+        type: item.type || "psa_labs",
+        date: new Date().toISOString().slice(0, 10),
+        title: item.title || "Saved Medical Report",
+        notes: (item.notes || "").slice(0, 2000),
+      });
+      await saveJournalToLocal();
+      renderEntries();
+    }
+
+    openBtn.addEventListener("click", () => {
+      entryDate.value = new Date().toISOString().slice(0, 10);
+      modal.classList.remove("hidden");
+      refreshLockScreen();
+    });
+
+    closeBtn.addEventListener("click", () => modal.classList.add("hidden"));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.add("hidden");
+    });
+
+    pinForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pin = pinInput.value.trim();
+      if (pin.length < 4) {
+        pinError.textContent = "Please enter at least 4 characters.";
+        pinError.classList.remove("hidden");
+        return;
+      }
+      if (!window.crypto || !window.crypto.subtle) {
+        pinError.textContent = "Browser encryption requires HTTPS (works on HTTPS or localhost).";
+        pinError.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        if (hasExistingJournal()) {
+          const decrypted = await decryptJournalEntries(
+            pin,
+            localStorage.getItem(JOURNAL_STORAGE_KEY)
+          );
+          journalState.entries = Array.isArray(decrypted) ? decrypted : [];
+        } else {
+          journalState.entries = [];
+          const encrypted = await encryptJournalEntries(pin, []);
+          localStorage.setItem(JOURNAL_STORAGE_KEY, encrypted);
+        }
+        journalState.pin = pin;
+        journalState.unlocked = true;
+        refreshLockScreen();
+        await flushPendingSave();
+      } catch {
+        pinError.textContent = "Incorrect PIN or passphrase. Please try again.";
+        pinError.classList.remove("hidden");
+      }
+    });
+
+    entryForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!journalState.unlocked) return;
+      const title = entryTitle.value.trim();
+      const notes = entryNotes.value.trim();
+      if (!title || !notes) return;
+
+      journalState.entries.unshift({
+        id: String(Date.now()),
+        type: entryType.value,
+        date: entryDate.value || new Date().toISOString().slice(0, 10),
+        title,
+        notes,
+      });
+      await saveJournalToLocal();
+      entryTitle.value = "";
+      entryNotes.value = "";
+      renderEntries();
+    });
+
+    lockNowBtn.addEventListener("click", () => {
+      journalState.unlocked = false;
+      journalState.pin = null;
+      journalState.entries = [];
+      refreshLockScreen();
+    });
+
+    function wipeJournal() {
+      if (!window.confirm("Permanently erase your encrypted health journal from this device?")) {
+        return;
+      }
+      localStorage.removeItem(JOURNAL_STORAGE_KEY);
+      journalState.unlocked = false;
+      journalState.pin = null;
+      journalState.entries = [];
+      refreshLockScreen();
+    }
+
+    wipeBtn.addEventListener("click", wipeJournal);
+    wipeLockedBtn.addEventListener("click", wipeJournal);
+
+    // Public helper so app.js can save a report explanation straight into the encrypted journal
+    this.saveReportExplanation = async (item) => {
+      if (journalState.unlocked) {
+        journalState.pendingSave = item;
+        await flushPendingSave();
+        modal.classList.remove("hidden");
+        refreshLockScreen();
+      } else {
+        journalState.pendingSave = item;
+        modal.classList.remove("hidden");
+        refreshLockScreen();
+      }
+    };
+  },
+};

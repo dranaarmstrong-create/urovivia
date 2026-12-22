@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: urovivia
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
+      - key: ENABLE_GOOGLE_SEARCH
+        value: "true"
+      - key: SESSION_TTL_MINUTES
+        value: "45"
