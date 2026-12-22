@@ -225,3 +225,17 @@ def test_hospital_directory_endpoint():
     assert "addenbrooke" in uk_names
     assert any("nhs" in item["organization"].lower() for item in uk_items)
     assert all(item["region"] in ("uk", "global") for item in uk_items)
+
+    us_res = client.get("/api/hospitals/directory", params={"region": "us"})
+    assert us_res.status_code == 200
+    us_names = " ".join(item["name"].lower() for item in us_res.json())
+    assert "memorial sloan kettering" in us_names
+    assert "mayo clinic" in us_names
+    assert "johns hopkins" in us_names
+
+    eu_res = client.get("/api/hospitals/directory", params={"region": "eu"})
+    assert eu_res.status_code == 200
+    eu_names = " ".join(item["name"].lower() for item in eu_res.json())
+    assert "martini-klinik" in eu_names
+    assert "gustave roussy" in eu_names
+    assert "karolinska" in eu_names
