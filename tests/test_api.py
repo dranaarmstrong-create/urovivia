@@ -322,3 +322,9 @@ def test_cloud_auth_and_encrypted_vault_lifecycle(tmp_path, monkeypatch):
     )
     assert after_del.status_code == 401
     get_settings.cache_clear()
+
+
+def test_tts_endpoint_returns_503_in_demo_mode():
+    client = TestClient(create_app())
+    res = client.post("/api/tts", json={"text": "Hello from UroVivia", "language": "en"})
+    assert res.status_code == 503

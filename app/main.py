@@ -26,6 +26,7 @@ from app.models import (
     HospitalDirectoryEntry,
     ReportAnalysisResponse,
     StartSessionRequest,
+    TtsRequest,
     UrologyTopic,
     VaultSyncRequest,
     VaultSyncResponse,
@@ -215,6 +216,14 @@ def create_app() -> FastAPI:
     @app.get("/api/hospitals/directory", response_model=List[HospitalDirectoryEntry])
     def get_hospital_directory(region: str = Query(default="all")):
         return list_hospital_directory(region=region)
+
+    @app.post("/api/tts")
+    def text_to_speech(payload: TtsRequest):
+        result = gemini_service.synthesize_speech(text=payload.text, voice=payload.voice)
+        if result is None:
+            raise HTTPException(status_code=503, detail="Neural TTS unavailable; use browser fallback.")
+        audio_bytes, mime_type = result
+        return Response(content=audio_bytes, media_type=mime_type)
 
     @app.post("/api/auth/register", response_model=AuthResponse)
     def register_account(payload: AuthRegisterRequest):

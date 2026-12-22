@@ -191,32 +191,119 @@ function formatMessageHtml(text) {
   return html;
 }
 
+const ttsAudioCache = new Map();
+let activeAudioEl = null;
+
 function stopSpeaking() {
+  if (activeAudioEl) {
+    activeAudioEl.pause();
+    activeAudioEl.currentTime = 0;
+    activeAudioEl = null;
+  }
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
   if (state.activeSpeakBtn) {
     state.activeSpeakBtn.textContent = "🔊 Listen";
+    state.activeSpeakBtn.disabled = false;
     state.activeSpeakBtn = null;
   }
 }
 
-function speakText(rawText, btn) {
-  if (!("speechSynthesis" in window)) return;
+function pickBestBrowserVoice(locale) {
+  if (!("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  const langPrefix = (locale || "en-US").toLowerCase().split("-")[0];
+  const matching = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(langPrefix));
+  if (!matching.length) return null;
+  // Prefer high-quality neural / enhanced / natural voices over robotic defaults
+  const preferred = [
+    /natural/i,
+    /neural/i,
+    /google/i,
+    /samantha/i,
+    /daniel/i,
+    /karen/i,
+    /moira/i,
+    /enhanced/i,
+    /premium/i,
+  ];
+  for (const rx of preferred) {
+    const hit = matching.find((v) => rx.test(v.name));
+    if (hit) return hit;
+  }
+  return matching[0];
+}
+
+function speakWithBrowserFallback(plain, btn) {
+  if (!("speechSynthesis" in window)) {
+    stopSpeaking();
+    return;
+  }
+  const locale = SPEECH_LOCALES[state.language] || "en-US";
+  const utter = new SpeechSynthesisUtterance(plain);
+  utter.lang = locale;
+  const bestVoice = pickBestBrowserVoice(locale);
+  if (bestVoice) utter.voice = bestVoice;
+  utter.rate = 0.96;
+  utter.pitch = 1.0;
+  utter.onend = () => stopSpeaking();
+  utter.onerror = () => stopSpeaking();
+  state.activeSpeakBtn = btn;
+  btn.textContent = "⏹ Stop";
+  btn.disabled = false;
+  window.speechSynthesis.speak(utter);
+}
+
+async function speakText(rawText, btn) {
   if (state.activeSpeakBtn === btn) {
     stopSpeaking();
     return;
   }
   stopSpeaking();
-  const plain = rawText.replace(/\*\*/g, "").replace(/\*/g, "").replace(/#+\s?/g, "");
-  const utter = new SpeechSynthesisUtterance(plain);
-  utter.lang = SPEECH_LOCALES[state.language] || "en-US";
-  utter.rate = 0.98;
-  utter.onend = () => stopSpeaking();
-  utter.onerror = () => stopSpeaking();
+
+  const plain = rawText
+    .replace(/\*\*/g, "")
+    .replace(/\*/g, "")
+    .replace(/#+\s?/g, "")
+    .replace(/`/g, "")
+    .trim();
+  if (!plain) return;
+
   state.activeSpeakBtn = btn;
-  btn.textContent = "⏹ Stop";
-  window.speechSynthesis.speak(utter);
+  const cacheKey = `${state.language}:${plain.slice(0, 200)}:${plain.length}`;
+
+  try {
+    let audioUrl = ttsAudioCache.get(cacheKey);
+    if (!audioUrl) {
+      btn.textContent = "⏳ Loading voice…";
+      btn.disabled = true;
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: plain, language: state.language }),
+      });
+      if (!res.ok) throw new Error("TTS fallback");
+      const blob = await res.blob();
+      audioUrl = URL.createObjectURL(blob);
+      ttsAudioCache.set(cacheKey, audioUrl);
+    }
+
+    // Abort if user clicked stop or another button while loading
+    if (state.activeSpeakBtn !== btn) return;
+
+    const audio = new Audio(audioUrl);
+    activeAudioEl = audio;
+    btn.textContent = "⏹ Stop";
+    btn.disabled = false;
+    audio.onended = () => stopSpeaking();
+    audio.onerror = () => speakWithBrowserFallback(plain, btn);
+    await audio.play();
+  } catch {
+    if (state.activeSpeakBtn === btn) {
+      speakWithBrowserFallback(plain, btn);
+    }
+  }
 }
 
 function appendMessage(role, content, isTyping = false, savePayload = null) {

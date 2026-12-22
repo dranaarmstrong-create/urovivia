@@ -181,3 +181,9 @@ class VaultSyncResponse(BaseModel):
     encrypted_vault: Optional[str] = None
     updated_at: Optional[str] = None
     vault_backend: str
+
+
+class TtsRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2500)
+    language: Optional[str] = "en"
+    voice: Optional[str] = None
