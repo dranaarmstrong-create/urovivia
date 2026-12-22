@@ -191,14 +191,17 @@ function formatMessageHtml(text) {
   return html;
 }
 
-const ttsAudioCache = new Map();
-let activeAudioEl = null;
+const ttsAudioBufferCache = new Map();
+let ttsAudioCtx = null;
+let activeAudioSource = null;
 
 function stopSpeaking() {
-  if (activeAudioEl) {
-    activeAudioEl.pause();
-    activeAudioEl.currentTime = 0;
-    activeAudioEl = null;
+  if (activeAudioSource) {
+    try {
+      activeAudioSource.stop();
+      activeAudioSource.disconnect();
+    } catch (_) {}
+    activeAudioSource = null;
   }
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
@@ -216,18 +219,7 @@ function pickBestBrowserVoice(locale) {
   const langPrefix = (locale || "en-US").toLowerCase().split("-")[0];
   const matching = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(langPrefix));
   if (!matching.length) return null;
-  // Prefer high-quality neural / enhanced / natural voices over robotic defaults
-  const preferred = [
-    /natural/i,
-    /neural/i,
-    /google/i,
-    /samantha/i,
-    /daniel/i,
-    /karen/i,
-    /moira/i,
-    /enhanced/i,
-    /premium/i,
-  ];
+  const preferred = [/natural/i, /neural/i, /google/i, /samantha/i, /daniel/i, /enhanced/i];
   for (const rx of preferred) {
     const hit = matching.find((v) => rx.test(v.name));
     if (hit) return hit;
@@ -246,11 +238,10 @@ function speakWithBrowserFallback(plain, btn) {
   const bestVoice = pickBestBrowserVoice(locale);
   if (bestVoice) utter.voice = bestVoice;
   utter.rate = 0.96;
-  utter.pitch = 1.0;
   utter.onend = () => stopSpeaking();
   utter.onerror = () => stopSpeaking();
   state.activeSpeakBtn = btn;
-  btn.textContent = "⏹ Stop";
+  btn.textContent = "⏹ Stop (Device Voice)";
   btn.disabled = false;
   window.speechSynthesis.speak(utter);
 }
@@ -270,40 +261,62 @@ async function speakText(rawText, btn) {
     .trim();
   if (!plain) return;
 
+  // Unlock Web Audio API synchronously inside the user click gesture so async fetch never hits autoplay blocks
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (AudioCtx) {
+    if (!ttsAudioCtx) ttsAudioCtx = new AudioCtx();
+    if (ttsAudioCtx.state === "suspended") {
+      ttsAudioCtx.resume().catch(() => {});
+    }
+  }
+
   state.activeSpeakBtn = btn;
   const voiceEl = document.getElementById("voice-select");
   const selectedVoice = voiceEl ? voiceEl.value : "Gacrux";
   const cacheKey = `${state.language}:${selectedVoice}:${plain.slice(0, 200)}:${plain.length}`;
 
   try {
-    let audioUrl = ttsAudioCache.get(cacheKey);
-    if (!audioUrl) {
-      btn.textContent = "⏳ Loading voice…";
+    let audioBuffer = ttsAudioBufferCache.get(cacheKey);
+    if (!audioBuffer) {
+      btn.textContent = `⏳ Loading ${selectedVoice}…`;
       btn.disabled = true;
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: plain, language: state.language, voice: selectedVoice }),
       });
-      if (!res.ok) throw new Error("TTS fallback");
-      const blob = await res.blob();
-      audioUrl = URL.createObjectURL(blob);
-      ttsAudioCache.set(cacheKey, audioUrl);
+      if (res.status === 503) {
+        // Demo mode (no API key) -> browser voice fallback
+        if (state.activeSpeakBtn === btn) speakWithBrowserFallback(plain, btn);
+        return;
+      }
+      if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+      const arrayBuf = await res.arrayBuffer();
+      if (!ttsAudioCtx) throw new Error("Web Audio unavailable");
+      audioBuffer = await ttsAudioCtx.decodeAudioData(arrayBuf.slice(0));
+      ttsAudioBufferCache.set(cacheKey, audioBuffer);
     }
 
-    // Abort if user clicked stop or another button while loading
     if (state.activeSpeakBtn !== btn) return;
 
-    const audio = new Audio(audioUrl);
-    activeAudioEl = audio;
-    btn.textContent = "⏹ Stop";
+    if (ttsAudioCtx.state === "suspended") {
+      await ttsAudioCtx.resume();
+    }
+    const source = ttsAudioCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(ttsAudioCtx.destination);
+    activeAudioSource = source;
+
+    btn.textContent = `⏹ Stop (${selectedVoice})`;
     btn.disabled = false;
-    audio.onended = () => stopSpeaking();
-    audio.onerror = () => speakWithBrowserFallback(plain, btn);
-    await audio.play();
-  } catch {
+    source.onended = () => {
+      if (activeAudioSource === source) stopSpeaking();
+    };
+    source.start(0);
+  } catch (err) {
+    console.warn("Gemini TTS playback error:", err);
     if (state.activeSpeakBtn === btn) {
-      speakWithBrowserFallback(plain, btn);
+      stopSpeaking();
     }
   }
 }
