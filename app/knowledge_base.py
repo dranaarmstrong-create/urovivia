@@ -230,6 +230,15 @@ TRUSTED_ARTICLES: List[AwarenessArticle] = [
 
 HOSPITAL_DIRECTORY: List[HospitalDirectoryEntry] = [
     HospitalDirectoryEntry(
+        id="dir-royal-marsden",
+        name="The Royal Marsden Hospital — Urology Unit",
+        region="uk",
+        region_label="United Kingdom (London & Surrey)",
+        organization="The Royal Marsden NHS Foundation Trust",
+        url="https://www.royalmarsden.nhs.uk/our-consultants-and-units/urology-unit",
+        description="World-leading specialist urology & prostate cancer centre (NHS & Private care, SPEED rapid diagnostics, London & Sutton).",
+    ),
+    HospitalDirectoryEntry(
         id="dir-nhs-urology",
         name="NHS Find Urology Services & Hospitals",
         region="uk",

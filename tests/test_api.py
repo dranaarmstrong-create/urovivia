@@ -218,5 +218,6 @@ def test_hospital_directory_endpoint():
     uk_res = client.get("/api/hospitals/directory", params={"region": "uk"})
     assert uk_res.status_code == 200
     uk_items = uk_res.json()
+    assert any("royal marsden" in item["name"].lower() for item in uk_items)
     assert any("nhs" in item["organization"].lower() for item in uk_items)
     assert all(item["region"] in ("uk", "global") for item in uk_items)
