@@ -65,6 +65,13 @@
             <span id="progress-label">Awareness Check · Step 1 of 5</span>
             <button id="switch-free-btn" class="link-btn" type="button">Skip to free Q&amp;A</button>
           </div>
+          <div class="stepper-pills" id="stepper-pills" aria-hidden="true">
+            <span class="stepper-pill active" data-step="1">1. Age</span>
+            <span class="stepper-pill" data-step="2">2. Family</span>
+            <span class="stepper-pill" data-step="3">3. PSA</span>
+            <span class="stepper-pill" data-step="4">4. Lifestyle</span>
+            <span class="stepper-pill" data-step="5">5. Symptoms</span>
+          </div>
           <div class="progress-track">
             <div id="progress-fill" class="progress-fill" style="width: 20%;"></div>
           </div>
@@ -75,6 +82,13 @@
 
         <!-- Quick Replies -->
         <div id="quick-replies" class="quick-replies" aria-label="Suggested replies"></div>
+
+        <!-- Inline Clinical Quick-Action Bar -->
+        <div class="composer-tools" aria-label="Quick tools">
+          <button id="quick-ipss-btn" class="tool-pill" type="button">📊 IPSS Score (0–35)</button>
+          <button id="quick-upload-btn" class="tool-pill" type="button">🧪 Explain PSA / Scan</button>
+          <button id="quick-prep-btn" class="tool-pill" type="button">📄 Doctor Visit Prep</button>
+        </div>
 
         <!-- Composer -->
         <form id="chat-form" class="composer">
@@ -97,6 +111,20 @@
 
       <!-- Side Awareness & Resources Column -->
       <aside class="sidebar" aria-label="Awareness summary and trusted resources">
+        <!-- Sidebar Navigation Tabs -->
+        <div class="sidebar-tabs" role="tablist" aria-label="Sidebar sections">
+          <button class="sidebar-tab active" role="tab" aria-selected="true" data-tab="overview" type="button">
+            ✨ Overview
+          </button>
+          <button class="sidebar-tab" role="tab" aria-selected="false" data-tab="hospitals" type="button">
+            🏥 Hospitals
+          </button>
+          <button class="sidebar-tab" role="tab" aria-selected="false" data-tab="guides" type="button">
+            📚 Guides
+          </button>
+        </div>
+
+        <div id="tab-overview" class="sidebar-tab-panel active">
         <!-- Mode Switcher -->
         <div class="card mode-card">
           <h2 id="start-session-title">Start a Session</h2>
@@ -147,7 +175,9 @@
             </a>
           </div>
         </div>
+        </div>
 
+        <div id="tab-hospitals" class="sidebar-tab-panel">
         <!-- Find a Urologist / Hospital Directory -->
         <div class="card hospitals-card">
           <div class="card-header-row">
@@ -163,12 +193,15 @@
           <p class="card-caption">Verified national hospital &amp; urology clinic finders</p>
           <div id="hospitals-list" class="articles-list"></div>
         </div>
+        </div>
 
+        <div id="tab-guides" class="sidebar-tab-panel">
         <!-- Trusted Public-Health Articles -->
         <div class="card articles-card">
           <h2 id="guides-title">Trusted Public-Health Guides</h2>
           <p id="guides-caption" class="card-caption">Curated from NHS, CDC, NIDDK, and American Cancer Society</p>
           <div id="articles-list" class="articles-list"></div>
+        </div>
         </div>
       </aside>
     </main>
