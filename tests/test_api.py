@@ -239,3 +239,11 @@ def test_hospital_directory_endpoint():
     assert "martini-klinik" in eu_names
     assert "gustave roussy" in eu_names
     assert "karolinska" in eu_names
+
+
+def test_journal_encrypted_backup_restore_served():
+    client = TestClient(create_app())
+    res = client.get("/static/journal.js")
+    assert res.status_code == 200
+    assert "exportEncryptedBackup" in res.text
+    assert "urovivia-journal-" in res.text

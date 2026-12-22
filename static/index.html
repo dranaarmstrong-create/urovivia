@@ -350,11 +350,14 @@
             <input id="journal-pin-input" type="password" autocomplete="off" minlength="4" required />
           </label>
           <p id="journal-pin-error" class="form-error hidden"></p>
+          <p id="journal-backup-status" class="journal-status hidden"></p>
           <div class="modal-actions">
             <button id="journal-pin-submit" class="btn btn-primary" type="submit">🔐 Unlock</button>
+            <button id="journal-restore-locked-btn" class="btn btn-secondary" type="button">📥 Restore Encrypted Backup</button>
             <button id="journal-wipe-locked-btn" class="btn btn-ghost hidden" type="button">Forgot PIN? Wipe Journal</button>
           </div>
         </form>
+        <input id="journal-restore-file" type="file" accept=".urovivia,.json,application/json" class="hidden" />
       </div>
 
       <!-- Unlocked View -->
@@ -389,6 +392,17 @@
             <button id="journal-wipe-btn" class="btn btn-ghost" type="button">🗑️ Wipe All</button>
           </div>
         </form>
+
+        <div class="journal-backup-bar">
+          <div class="journal-backup-info">
+            <strong>📱 Move Between Phone &amp; Laptop (Zero Server Storage)</strong>
+            <span>Download your AES-256 encrypted backup file and restore it on any device using your PIN.</span>
+          </div>
+          <div class="journal-backup-actions">
+            <button id="journal-export-btn" class="btn btn-secondary" type="button">⬇️ Download Encrypted Backup</button>
+            <button id="journal-restore-btn" class="btn btn-ghost" type="button">📥 Restore Backup</button>
+          </div>
+        </div>
 
         <div id="journal-entries-list" class="journal-entries-list"></div>
       </div>

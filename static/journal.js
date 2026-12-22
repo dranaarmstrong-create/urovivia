@@ -112,6 +112,11 @@ window.UroViviaJournal = {
     const lockNowBtn = document.getElementById("journal-lock-now-btn");
     const wipeBtn = document.getElementById("journal-wipe-btn");
     const wipeLockedBtn = document.getElementById("journal-wipe-locked-btn");
+    const exportBtn = document.getElementById("journal-export-btn");
+    const restoreBtn = document.getElementById("journal-restore-btn");
+    const restoreLockedBtn = document.getElementById("journal-restore-locked-btn");
+    const restoreFileInput = document.getElementById("journal-restore-file");
+    const backupStatus = document.getElementById("journal-backup-status");
 
     const TYPE_LABELS = {
       psa_labs: "🧪 PSA / Urinalysis Labs",
@@ -130,6 +135,7 @@ window.UroViviaJournal = {
 
     function refreshLockScreen() {
       pinError.classList.add("hidden");
+      if (backupStatus) backupStatus.classList.add("hidden");
       pinInput.value = "";
       if (journalState.unlocked) {
         lockView.classList.add("hidden");
@@ -293,6 +299,86 @@ window.UroViviaJournal = {
 
     wipeBtn.addEventListener("click", wipeJournal);
     wipeLockedBtn.addEventListener("click", wipeJournal);
+
+    async function exportEncryptedBackup() {
+      if (!journalState.unlocked) return;
+      await saveJournalToLocal();
+      const raw = localStorage.getItem(JOURNAL_STORAGE_KEY);
+      if (!raw) return;
+      const payload = JSON.parse(raw);
+      payload.app = "UroVivia";
+      payload.exported_at = new Date().toISOString();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `urovivia-journal-${new Date().toISOString().slice(0, 10)}.urovivia`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function triggerRestorePicker() {
+      if (!restoreFileInput) return;
+      restoreFileInput.value = "";
+      restoreFileInput.click();
+    }
+
+    if (exportBtn) exportBtn.addEventListener("click", exportEncryptedBackup);
+    if (restoreBtn) restoreBtn.addEventListener("click", triggerRestorePicker);
+    if (restoreLockedBtn) restoreLockedBtn.addEventListener("click", triggerRestorePicker);
+
+    if (restoreFileInput) {
+      restoreFileInput.addEventListener("change", async () => {
+        const file = restoreFileInput.files && restoreFileInput.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (
+            !parsed ||
+            parsed.v !== 1 ||
+            typeof parsed.salt !== "string" ||
+            typeof parsed.iv !== "string" ||
+            typeof parsed.data !== "string"
+          ) {
+            throw new Error("Invalid backup format");
+          }
+          if (
+            hasExistingJournal() &&
+            !window.confirm(
+              "Replace the encrypted journal currently on this device with the selected backup file?"
+            )
+          ) {
+            return;
+          }
+          const cleanPayload = JSON.stringify({
+            v: 1,
+            salt: parsed.salt,
+            iv: parsed.iv,
+            data: parsed.data,
+          });
+          localStorage.setItem(JOURNAL_STORAGE_KEY, cleanPayload);
+          journalState.unlocked = false;
+          journalState.pin = null;
+          journalState.entries = [];
+          refreshLockScreen();
+          if (backupStatus) {
+            backupStatus.textContent =
+              "✓ Encrypted backup loaded! Enter the backup's PIN above to unlock your saved records.";
+            backupStatus.classList.remove("hidden");
+          }
+          pinInput.focus();
+        } catch {
+          pinError.textContent =
+            "Could not read that file. Please select a valid .urovivia encrypted backup file.";
+          pinError.classList.remove("hidden");
+        }
+      });
+    }
 
     // Public helper so app.js can save a report explanation straight into the encrypted journal
     this.saveReportExplanation = async (item) => {
