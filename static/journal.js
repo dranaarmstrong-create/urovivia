@@ -226,7 +226,7 @@ window.UroViviaJournal = {
         return;
       }
       if (!window.crypto || !window.crypto.subtle) {
-        pinError.textContent = "Browser encryption requires HTTPS (works on HTTPS or localhost).";
+        pinError.textContent = "Browser encryption requires HTTPS (works on urovivia.com or localhost).";
         pinError.classList.remove("hidden");
         return;
       }

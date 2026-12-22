@@ -57,7 +57,7 @@ def build_screening_ics(profile: IntakeProfile, risk: RiskAssessment | None = No
     events.append((
         "UroVivia Annual Prostate & Urinary Preventive Health Check-In",
         365,
-        "Annual reminder to review prostate, bladder, and urinary tract preventive health awareness with your doctor.",
+        "Annual reminder to review prostate, bladder, and urinary tract preventive health awareness with your doctor. Visit https://urovivia.com anytime.",
     ))
 
     lines: List[str] = [
@@ -72,7 +72,7 @@ def build_screening_ics(profile: IntakeProfile, risk: RiskAssessment | None = No
     for title, offset_days, description in events:
         start_dt = now + timedelta(days=offset_days)
         end_dt = start_dt + timedelta(days=1)
-        uid = f"{uuid.uuid4().hex}@urovivia.app"
+        uid = f"{uuid.uuid4().hex}@urovivia.com"
         lines.extend([
             "BEGIN:VEVENT",
             f"UID:{uid}",
@@ -81,6 +81,7 @@ def build_screening_ics(profile: IntakeProfile, risk: RiskAssessment | None = No
             f"DTEND;VALUE=DATE:{_format_ics_date(end_dt)}",
             f"SUMMARY:{_ics_escape(title)}",
             f"DESCRIPTION:{_ics_escape(description)}",
+            "URL:https://urovivia.com",
             "END:VEVENT",
         ])
 

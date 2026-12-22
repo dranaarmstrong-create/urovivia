@@ -1,7 +1,7 @@
 /**
  * UroVivia 1-Line Floating Urology Clinic Chat Widget
  * Usage:
- *   <script src="https://your-host/static/widget.js"
+ *   <script src="https://urovivia.com/static/widget.js"
  *           data-clinic="Your Urology Clinic"
  *           data-color="#1e4d6b"
  *           data-book="https://yourclinic.com/book"></script>
@@ -14,7 +14,7 @@
     document.currentScript ||
     document.querySelector('script[src*="widget.js"]');
 
-  var origin = window.location.origin;
+  var origin = "https://urovivia.com";
   if (scriptEl && scriptEl.src) {
     try {
       origin = new URL(scriptEl.src).origin;
