@@ -34,8 +34,8 @@
         <button id="ipss-modal-btn" class="btn btn-ghost" type="button" title="Calculate your International Prostate Symptom Score (0–35)">
           📊 IPSS Score
         </button>
-        <button id="journal-modal-btn" class="btn btn-ghost" type="button" title="PIN-encrypted health journal stored only on your device">
-          🔐 My Journal
+        <button id="journal-modal-btn" class="btn btn-ghost" type="button" title="Sign in for encrypted cloud sync or unlock your on-device Private Vault">
+          🔐 Sign In / Vault
         </button>
         <button id="clinic-modal-btn" class="btn btn-ghost" type="button" title="Preview white-label branding & embed for urology clinics">
           🏥 For Clinics
@@ -362,39 +362,79 @@
     </div>
   </div>
 
-  <!-- PIN-Encrypted On-Device Health Journal Modal -->
+  <!-- Sign In / Private Encrypted Vault Modal -->
   <div id="journal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="journal-modal-title">
     <div class="modal-card modal-card-wide">
       <div class="modal-header">
         <div>
-          <h2 id="journal-modal-title">🔐 My Private Prostate &amp; Urinary Health Journal</h2>
-          <p class="modal-subtitle">Encrypted with AES-256 strictly on this device — zero health data is stored on UroVivia's servers.</p>
+          <h2 id="journal-modal-title">🔐 Private Vault / Sign In</h2>
+          <p class="modal-subtitle">End-to-end AES-256 encrypted — sync across devices with an account, or keep records strictly on this device.</p>
         </div>
         <button id="journal-modal-close" class="icon-close" type="button" aria-label="Close">✕</button>
       </div>
 
-      <!-- Locked / Setup View -->
+      <!-- Locked / Sign-In View -->
       <div id="journal-lock-view" class="journal-lock-box">
-        <h3 id="journal-lock-heading">Create a Private On-Device Journal</h3>
-        <p id="journal-lock-hint" class="modal-subtitle"></p>
-        <form id="journal-pin-form" class="modal-form">
-          <label>
-            <span>PIN or Passphrase (4+ characters)</span>
-            <input id="journal-pin-input" type="password" autocomplete="off" minlength="4" required />
-          </label>
-          <p id="journal-pin-error" class="form-error hidden"></p>
-          <p id="journal-backup-status" class="journal-status hidden"></p>
-          <div class="modal-actions">
-            <button id="journal-pin-submit" class="btn btn-primary" type="submit">🔐 Unlock</button>
-            <button id="journal-restore-locked-btn" class="btn btn-secondary" type="button">📥 Restore Encrypted Backup</button>
-            <button id="journal-wipe-locked-btn" class="btn btn-ghost hidden" type="button">Forgot PIN? Wipe Journal</button>
-          </div>
-        </form>
+        <div class="vault-mode-tabs" role="tablist">
+          <button id="vault-tab-cloud" class="vault-mode-tab active" type="button" role="tab" aria-selected="true">
+            ☁️ Cloud Sign In (Sync Devices)
+          </button>
+          <button id="vault-tab-local" class="vault-mode-tab" type="button" role="tab" aria-selected="false">
+            📱 Device PIN Only (No Account)
+          </button>
+        </div>
+
+        <!-- Cloud Sign In / Sign Up Panel -->
+        <div id="vault-cloud-panel">
+          <h3 id="cloud-auth-heading">Sign In or Create a Private Sync Account</h3>
+          <p class="modal-subtitle">Your records are encrypted with AES-256 in your browser before syncing — UroVivia never sees plaintext health data.</p>
+          <form id="cloud-auth-form" class="modal-form">
+            <label>
+              <span>Email Address</span>
+              <input id="cloud-email-input" type="email" autocomplete="email" placeholder="you@example.com" required />
+            </label>
+            <label>
+              <span>Password (8+ characters — also encrypts your vault)</span>
+              <input id="cloud-password-input" type="password" autocomplete="current-password" minlength="8" required />
+            </label>
+            <p id="cloud-auth-error" class="form-error hidden"></p>
+            <div class="modal-actions">
+              <button id="cloud-login-btn" class="btn btn-primary" type="submit" data-mode="login">🔓 Sign In</button>
+              <button id="cloud-register-btn" class="btn btn-secondary" type="button">✨ Create Account</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- On-Device PIN Panel -->
+        <div id="vault-local-panel" class="hidden">
+          <h3 id="journal-lock-heading">Create a Private On-Device Vault</h3>
+          <p id="journal-lock-hint" class="modal-subtitle"></p>
+          <form id="journal-pin-form" class="modal-form">
+            <label>
+              <span>PIN or Passphrase (4+ characters)</span>
+              <input id="journal-pin-input" type="password" autocomplete="off" minlength="4" required />
+            </label>
+            <p id="journal-pin-error" class="form-error hidden"></p>
+            <p id="journal-backup-status" class="journal-status hidden"></p>
+            <div class="modal-actions">
+              <button id="journal-pin-submit" class="btn btn-primary" type="submit">🔐 Unlock</button>
+              <button id="journal-restore-locked-btn" class="btn btn-secondary" type="button">📥 Restore Encrypted Backup</button>
+              <button id="journal-wipe-locked-btn" class="btn btn-ghost hidden" type="button">Forgot PIN? Wipe Vault</button>
+            </div>
+          </form>
+        </div>
         <input id="journal-restore-file" type="file" accept=".urovivia,.json,application/json" class="hidden" />
       </div>
 
       <!-- Unlocked View -->
       <div id="journal-unlocked-view" class="hidden">
+        <div id="cloud-account-bar" class="cloud-account-bar hidden">
+          <span id="cloud-account-label">☁️ Synced</span>
+          <div class="cloud-account-actions">
+            <button id="cloud-signout-btn" class="link-btn" type="button">Sign Out</button>
+            <button id="cloud-delete-account-btn" class="link-btn danger-link" type="button">Delete Account</button>
+          </div>
+        </div>
         <form id="journal-entry-form" class="modal-form journal-add-form">
           <div class="form-row">
             <label class="flex-1">

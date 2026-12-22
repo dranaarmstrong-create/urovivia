@@ -247,3 +247,78 @@ def test_journal_encrypted_backup_restore_served():
     assert res.status_code == 200
     assert "exportEncryptedBackup" in res.text
     assert "urovivia-journal-" in res.text
+
+
+def test_cloud_auth_and_encrypted_vault_lifecycle(tmp_path, monkeypatch):
+    monkeypatch.setenv("VAULT_SQLITE_PATH", str(tmp_path / "test_vault.db"))
+    monkeypatch.setenv("AUTH_SECRET_KEY", "test-secret-key-123456")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    client = TestClient(create_app())
+
+    # 1. Register new account with an opaque encrypted vault blob
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "email": "patient@example.com",
+            "password": "StrongPassword123!",
+            "encrypted_vault": '{"v":1,"salt":"abc","iv":"def","data":"ciphertext1"}',
+        },
+    )
+    assert reg.status_code == 200
+    reg_body = reg.json()
+    assert reg_body["email"] == "patient@example.com"
+    assert reg_body["vault_backend"] == "sqlite"
+    token = reg_body["token"]
+
+    # 2. Duplicate registration rejected with 409
+    dup = client.post(
+        "/api/auth/register",
+        json={"email": "patient@example.com", "password": "StrongPassword123!"},
+    )
+    assert dup.status_code == 409
+
+    # 3. Wrong password rejected with 401
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"email": "patient@example.com", "password": "WrongPassword!"},
+    )
+    assert bad_login.status_code == 401
+
+    # 4. Valid login returns token and encrypted vault
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "patient@example.com", "password": "StrongPassword123!"},
+    )
+    assert login.status_code == 200
+    assert "ciphertext1" in login.json()["encrypted_vault"]
+
+    # 5. Update & fetch encrypted vault via Bearer token
+    headers = {"Authorization": f"Bearer {token}"}
+    put_res = client.put(
+        "/api/vault",
+        headers=headers,
+        json={"encrypted_vault": '{"v":1,"salt":"abc","iv":"def","data":"ciphertext2"}'},
+    )
+    assert put_res.status_code == 200
+
+    get_res = client.get("/api/vault", headers=headers)
+    assert get_res.status_code == 200
+    assert "ciphertext2" in get_res.json()["encrypted_vault"]
+
+    # 6. Unauthenticated vault access returns 401
+    assert client.get("/api/vault").status_code == 401
+
+    # 7. GDPR account deletion erases user + vault
+    del_res = client.delete("/api/auth/account", headers=headers)
+    assert del_res.status_code == 200
+    assert del_res.json()["deleted"] is True
+
+    # 8. Login fails after deletion
+    after_del = client.post(
+        "/api/auth/login",
+        json={"email": "patient@example.com", "password": "StrongPassword123!"},
+    )
+    assert after_del.status_code == 401
+    get_settings.cache_clear()

@@ -152,3 +152,32 @@ class ReportAnalysisResponse(BaseModel):
     explanation: str
     disclaimer: str
     mode: str
+
+
+class AuthRegisterRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+    encrypted_vault: Optional[str] = Field(default=None, max_length=2_000_000)
+
+
+class AuthLoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class AuthResponse(BaseModel):
+    token: str
+    email: str
+    encrypted_vault: Optional[str] = None
+    updated_at: Optional[str] = None
+    vault_backend: str
+
+
+class VaultSyncRequest(BaseModel):
+    encrypted_vault: str = Field(..., min_length=2, max_length=2_000_000)
+
+
+class VaultSyncResponse(BaseModel):
+    encrypted_vault: Optional[str] = None
+    updated_at: Optional[str] = None
+    vault_backend: str

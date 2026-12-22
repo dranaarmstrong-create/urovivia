@@ -3,11 +3,12 @@
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from app.auth_vault import AuthVaultStore, verify_auth_token
 from app.calendar_export import build_screening_ics
 from app.config import get_settings
 from app.conversation import ConversationManager
@@ -15,6 +16,9 @@ from app.gemini_service import GeminiService
 from app.i18n import SUPPORTED_LANGUAGES, TRANSLATIONS, get_language_meta, get_translation, normalize_language
 from app.knowledge_base import list_hospital_directory, recommend_articles
 from app.models import (
+    AuthLoginRequest,
+    AuthRegisterRequest,
+    AuthResponse,
     AwarenessArticle,
     ChatMessage,
     ChatRequest,
@@ -23,6 +27,8 @@ from app.models import (
     ReportAnalysisResponse,
     StartSessionRequest,
     UrologyTopic,
+    VaultSyncRequest,
+    VaultSyncResponse,
     VisitPrepRequest,
     VisitPrepResponse,
 )
@@ -43,6 +49,11 @@ def create_app() -> FastAPI:
     settings = get_settings()
     gemini_service = GeminiService(settings)
     manager = ConversationManager(gemini_service, ttl_minutes=settings.session_ttl_minutes)
+    vault_store = AuthVaultStore(
+        database_url=settings.database_url,
+        sqlite_path=settings.vault_sqlite_path,
+        secret_key=settings.auth_secret_key,
+    )
 
     app = FastAPI(
         title=settings.app_name,
@@ -62,7 +73,17 @@ def create_app() -> FastAPI:
     )
 
     app.state.conversation_manager = manager
+    app.state.vault_store = vault_store
     app.state.settings = settings
+
+    def _require_auth(authorization: Optional[str]) -> tuple[str, str]:
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(status_code=401, detail="Missing or invalid Authorization header.")
+        token = authorization.split(" ", 1)[1].strip()
+        verified = verify_auth_token(token, vault_store.secret_key)
+        if not verified:
+            raise HTTPException(status_code=401, detail="Invalid or expired sign-in token.")
+        return verified
 
     @app.get("/api/health")
     def health_check():
@@ -194,6 +215,79 @@ def create_app() -> FastAPI:
     @app.get("/api/hospitals/directory", response_model=List[HospitalDirectoryEntry])
     def get_hospital_directory(region: str = Query(default="all")):
         return list_hospital_directory(region=region)
+
+    @app.post("/api/auth/register", response_model=AuthResponse)
+    def register_account(payload: AuthRegisterRequest):
+        if "@" not in payload.email or "." not in payload.email.split("@")[-1]:
+            raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+        try:
+            _, token = vault_store.register_user(
+                email=payload.email,
+                password=payload.password,
+                encrypted_vault=payload.encrypted_vault,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return AuthResponse(
+            token=token,
+            email=payload.email.strip().lower(),
+            encrypted_vault=payload.encrypted_vault,
+            vault_backend=vault_store.backend_name,
+        )
+
+    @app.post("/api/auth/login", response_model=AuthResponse)
+    def login_account(payload: AuthLoginRequest):
+        try:
+            _, token, enc_vault, updated_at = vault_store.login_user(
+                email=payload.email,
+                password=payload.password,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        return AuthResponse(
+            token=token,
+            email=payload.email.strip().lower(),
+            encrypted_vault=enc_vault,
+            updated_at=updated_at,
+            vault_backend=vault_store.backend_name,
+        )
+
+    @app.get("/api/vault", response_model=VaultSyncResponse)
+    def fetch_encrypted_vault(authorization: Optional[str] = Header(default=None)):
+        user_id, _ = _require_auth(authorization)
+        try:
+            enc_vault, updated_at = vault_store.get_vault(user_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return VaultSyncResponse(
+            encrypted_vault=enc_vault,
+            updated_at=updated_at,
+            vault_backend=vault_store.backend_name,
+        )
+
+    @app.put("/api/vault", response_model=VaultSyncResponse)
+    def update_encrypted_vault(
+        payload: VaultSyncRequest,
+        authorization: Optional[str] = Header(default=None),
+    ):
+        user_id, _ = _require_auth(authorization)
+        try:
+            updated_at = vault_store.save_vault(user_id, payload.encrypted_vault)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return VaultSyncResponse(
+            encrypted_vault=payload.encrypted_vault,
+            updated_at=updated_at,
+            vault_backend=vault_store.backend_name,
+        )
+
+    @app.delete("/api/auth/account")
+    def delete_account(authorization: Optional[str] = Header(default=None)):
+        user_id, _ = _require_auth(authorization)
+        deleted = vault_store.delete_account(user_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Account not found.")
+        return {"deleted": True, "message": "Your account and encrypted vault have been permanently deleted."}
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

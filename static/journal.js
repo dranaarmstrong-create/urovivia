@@ -5,6 +5,7 @@
  */
 
 const JOURNAL_STORAGE_KEY = "urovivia_encrypted_journal_v1";
+const CLOUD_AUTH_STORAGE_KEY = "urovivia_cloud_auth_v1";
 const PBKDF2_ITERATIONS = 120000;
 
 const journalState = {
@@ -12,6 +13,8 @@ const journalState = {
   pin: null,
   entries: [],
   pendingSave: null, // Optional { type, title, notes } queued from a report explanation
+  cloudToken: null,
+  cloudEmail: null,
 };
 
 function toBase64(bytes) {
@@ -88,6 +91,20 @@ async function saveJournalToLocal() {
   if (!journalState.unlocked || !journalState.pin) return;
   const encrypted = await encryptJournalEntries(journalState.pin, journalState.entries);
   localStorage.setItem(JOURNAL_STORAGE_KEY, encrypted);
+  if (journalState.cloudToken) {
+    try {
+      await fetch("/api/vault", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${journalState.cloudToken}`,
+        },
+        body: JSON.stringify({ encrypted_vault: encrypted }),
+      });
+    } catch (err) {
+      console.warn("Cloud vault sync failed (saved locally):", err);
+    }
+  }
 }
 
 window.UroViviaJournal = {
@@ -117,6 +134,47 @@ window.UroViviaJournal = {
     const restoreLockedBtn = document.getElementById("journal-restore-locked-btn");
     const restoreFileInput = document.getElementById("journal-restore-file");
     const backupStatus = document.getElementById("journal-backup-status");
+    const vaultTabCloud = document.getElementById("vault-tab-cloud");
+    const vaultTabLocal = document.getElementById("vault-tab-local");
+    const vaultCloudPanel = document.getElementById("vault-cloud-panel");
+    const vaultLocalPanel = document.getElementById("vault-local-panel");
+    const cloudAuthForm = document.getElementById("cloud-auth-form");
+    const cloudEmailInput = document.getElementById("cloud-email-input");
+    const cloudPasswordInput = document.getElementById("cloud-password-input");
+    const cloudLoginBtn = document.getElementById("cloud-login-btn");
+    const cloudRegisterBtn = document.getElementById("cloud-register-btn");
+    const cloudAuthError = document.getElementById("cloud-auth-error");
+    const cloudAccountBar = document.getElementById("cloud-account-bar");
+    const cloudAccountLabel = document.getElementById("cloud-account-label");
+    const cloudSignoutBtn = document.getElementById("cloud-signout-btn");
+    const cloudDeleteAccountBtn = document.getElementById("cloud-delete-account-btn");
+
+    function updateHeaderButtonLabel() {
+      if (!openBtn) return;
+      if (journalState.cloudEmail && journalState.unlocked) {
+        const shortName = journalState.cloudEmail.split("@")[0].slice(0, 14);
+        openBtn.textContent = `🔐 ${shortName} · Synced`;
+      } else {
+        openBtn.textContent = "🔐 Sign In / Vault";
+      }
+    }
+
+    function setVaultTab(mode) {
+      const isCloud = mode === "cloud";
+      if (vaultTabCloud) {
+        vaultTabCloud.classList.toggle("active", isCloud);
+        vaultTabCloud.setAttribute("aria-selected", isCloud ? "true" : "false");
+      }
+      if (vaultTabLocal) {
+        vaultTabLocal.classList.toggle("active", !isCloud);
+        vaultTabLocal.setAttribute("aria-selected", !isCloud ? "true" : "false");
+      }
+      if (vaultCloudPanel) vaultCloudPanel.classList.toggle("hidden", !isCloud);
+      if (vaultLocalPanel) vaultLocalPanel.classList.toggle("hidden", isCloud);
+    }
+
+    if (vaultTabCloud) vaultTabCloud.addEventListener("click", () => setVaultTab("cloud"));
+    if (vaultTabLocal) vaultTabLocal.addEventListener("click", () => setVaultTab("local"));
 
     const TYPE_LABELS = {
       psa_labs: "🧪 PSA / Urinalysis Labs",
@@ -140,10 +198,21 @@ window.UroViviaJournal = {
       if (journalState.unlocked) {
         lockView.classList.add("hidden");
         unlockedView.classList.remove("hidden");
+        if (cloudAccountBar) {
+          if (journalState.cloudEmail) {
+            cloudAccountLabel.textContent = `☁️ Encrypted Cloud Sync · ${journalState.cloudEmail}`;
+            cloudAccountBar.classList.remove("hidden");
+          } else {
+            cloudAccountBar.classList.add("hidden");
+          }
+        }
+        updateHeaderButtonLabel();
         renderEntries();
       } else {
         unlockedView.classList.add("hidden");
         lockView.classList.remove("hidden");
+        if (cloudAuthError) cloudAuthError.classList.add("hidden");
+        updateHeaderButtonLabel();
         if (hasExistingJournal()) {
           lockHeading.textContent = "Unlock Your Private Health Journal";
           lockHint.textContent =
@@ -285,6 +354,141 @@ window.UroViviaJournal = {
       journalState.entries = [];
       refreshLockScreen();
     });
+
+    async function handleCloudAuth(mode) {
+      if (!cloudEmailInput || !cloudPasswordInput) return;
+      const email = cloudEmailInput.value.trim();
+      const password = cloudPasswordInput.value;
+      cloudAuthError.classList.add("hidden");
+
+      if (!email || !email.includes("@")) {
+        cloudAuthError.textContent = "Please enter a valid email address.";
+        cloudAuthError.classList.remove("hidden");
+        return;
+      }
+      if (password.length < 8) {
+        cloudAuthError.textContent = "Password must be at least 8 characters.";
+        cloudAuthError.classList.remove("hidden");
+        return;
+      }
+      if (!window.crypto || !window.crypto.subtle) {
+        cloudAuthError.textContent = "Browser encryption requires HTTPS (works on urovivia.com or localhost).";
+        cloudAuthError.classList.remove("hidden");
+        return;
+      }
+
+      if (cloudLoginBtn) cloudLoginBtn.disabled = true;
+      if (cloudRegisterBtn) cloudRegisterBtn.disabled = true;
+
+      try {
+        if (mode === "register") {
+          const initialEncrypted = await encryptJournalEntries(password, []);
+          const res = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email,
+              password,
+              encrypted_vault: initialEncrypted,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Could not create account.");
+          journalState.cloudToken = data.token;
+          journalState.cloudEmail = data.email;
+          journalState.pin = password;
+          journalState.entries = [];
+          journalState.unlocked = true;
+          localStorage.setItem(JOURNAL_STORAGE_KEY, initialEncrypted);
+          localStorage.setItem(CLOUD_AUTH_STORAGE_KEY, JSON.stringify({ email: data.email }));
+        } else {
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Invalid email or password.");
+          let entries = [];
+          if (data.encrypted_vault) {
+            const decrypted = await decryptJournalEntries(password, data.encrypted_vault);
+            entries = Array.isArray(decrypted) ? decrypted : [];
+            localStorage.setItem(JOURNAL_STORAGE_KEY, data.encrypted_vault);
+          }
+          journalState.cloudToken = data.token;
+          journalState.cloudEmail = data.email;
+          journalState.pin = password;
+          journalState.entries = entries;
+          journalState.unlocked = true;
+          localStorage.setItem(CLOUD_AUTH_STORAGE_KEY, JSON.stringify({ email: data.email }));
+        }
+        cloudPasswordInput.value = "";
+        refreshLockScreen();
+        await flushPendingSave();
+      } catch (err) {
+        cloudAuthError.textContent = err.message || "Authentication failed. Please try again.";
+        cloudAuthError.classList.remove("hidden");
+      } finally {
+        if (cloudLoginBtn) cloudLoginBtn.disabled = false;
+        if (cloudRegisterBtn) cloudRegisterBtn.disabled = false;
+      }
+    }
+
+    if (cloudAuthForm) {
+      cloudAuthForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        handleCloudAuth("login");
+      });
+    }
+    if (cloudRegisterBtn) {
+      cloudRegisterBtn.addEventListener("click", () => handleCloudAuth("register"));
+    }
+    if (cloudSignoutBtn) {
+      cloudSignoutBtn.addEventListener("click", () => {
+        journalState.cloudToken = null;
+        journalState.cloudEmail = null;
+        journalState.unlocked = false;
+        journalState.pin = null;
+        journalState.entries = [];
+        localStorage.removeItem(CLOUD_AUTH_STORAGE_KEY);
+        refreshLockScreen();
+      });
+    }
+    if (cloudDeleteAccountBtn) {
+      cloudDeleteAccountBtn.addEventListener("click", async () => {
+        if (
+          !window.confirm(
+            "Permanently delete your UroVivia cloud account and encrypted vault from our server?"
+          )
+        ) {
+          return;
+        }
+        try {
+          if (journalState.cloudToken) {
+            await fetch("/api/auth/account", {
+              method: "DELETE",
+              headers: { Authorization: `Bearer ${journalState.cloudToken}` },
+            });
+          }
+        } catch (_) {}
+        localStorage.removeItem(CLOUD_AUTH_STORAGE_KEY);
+        localStorage.removeItem(JOURNAL_STORAGE_KEY);
+        journalState.cloudToken = null;
+        journalState.cloudEmail = null;
+        journalState.unlocked = false;
+        journalState.pin = null;
+        journalState.entries = [];
+        refreshLockScreen();
+      });
+    }
+
+    // Pre-fill last used email if present
+    try {
+      const savedMeta = JSON.parse(localStorage.getItem(CLOUD_AUTH_STORAGE_KEY) || "null");
+      if (savedMeta && savedMeta.email && cloudEmailInput) {
+        cloudEmailInput.value = savedMeta.email;
+      }
+    } catch (_) {}
 
     function wipeJournal() {
       if (!window.confirm("Permanently erase your encrypted health journal from this device?")) {

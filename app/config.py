@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-4-hydrogen"
     enable_google_search: bool = False
     session_ttl_minutes: int = 45
+    database_url: str = ""
+    vault_sqlite_path: str = "urovivia_vault.db"
+    auth_secret_key: str = ""
     host: str = "0.0.0.0"
     port: int = 8000
 
