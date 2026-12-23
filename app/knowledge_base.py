@@ -419,6 +419,15 @@ HOSPITAL_DIRECTORY: List[HospitalDirectoryEntry] = [
         description="Nordic leader in prostate screening research (Stockholm3), robotic urology, and multidisciplinary cancer care.",
     ),
     HospitalDirectoryEntry(
+        id="dir-ukcs-belgrade-urology",
+        name="Clinic of Urology (Klinika za urologiju UKCS) — Resavska 51",
+        region="eu",
+        region_label="Europe (Belgrade, Serbia)",
+        organization="University Clinical Center of Serbia (UKCS)",
+        url="https://www.kcs.ac.rs/",
+        description="Leading national urology clinic at Resavska 51, Belgrade — prostate, bladder, urinary tract diagnostics & surgery (+381 11 2658-956 · urologija@kcs.ac.rs).",
+    ),
+    HospitalDirectoryEntry(
         id="dir-eau-patients",
         name="European Association of Urology Patient Hub",
         region="eu",

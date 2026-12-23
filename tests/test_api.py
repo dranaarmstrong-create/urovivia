@@ -239,6 +239,7 @@ def test_hospital_directory_endpoint():
     assert "martini-klinik" in eu_names
     assert "gustave roussy" in eu_names
     assert "karolinska" in eu_names
+    assert "resavska 51" in eu_names
 
 
 def test_journal_encrypted_backup_restore_served():
